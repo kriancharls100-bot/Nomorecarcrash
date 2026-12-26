@@ -1,0 +1,58 @@
+name: Build NoMoreCarCrash
+
+on:
+  push:
+    paths:
+      - "NoMoreCarCrash-1.1.0-source.zip"
+      - ".github/workflows/build-no-more-car-crash.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Gradle build (NeoForge 1.21.1)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.8"
+
+      - name: Extract uploaded source ZIP
+        run: |
+          mkdir -p source
+          unzip -o NoMoreCarCrash-1.1.0-source.zip -d source
+          echo "=== Extracted project files ==="
+          find source -maxdepth 4 -type f | sort
+          echo "=== build.gradle ==="
+          sed -n '1,240p' source/build.gradle
+          echo "=== settings.gradle ==="
+          sed -n '1,160p' source/settings.gradle
+          echo "=== NeoForge mod metadata ==="
+          sed -n '1,160p' source/src/main/resources/META-INF/neoforge.mods.toml
+
+      - name: Build mod with Gradle
+        run: |
+          cd source
+          gradle --no-daemon clean build
+
+      - name: Upload compiled JAR
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: no-more-car-crash-1.1.0-jar
+          path: source/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
